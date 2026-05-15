@@ -1,0 +1,57 @@
+name: Post A1 Tweet
+
+on:
+  schedule:
+    # off-minute: 7:07, 13:07, 19:07, 01:07 UTC (JST +9h = 16:07, 22:07, 04:07, 10:07)
+    - cron: '7 7,13,19,1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: post-a1
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout runner repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Bootstrap x-buzz-core
+        env:
+          CORE_REPO_TOKEN: ${{ secrets.CORE_REPO_TOKEN }}
+        run: bash scripts/bootstrap.sh
+
+      - name: Post tweet
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          A1_TWITTER_API_KEY: ${{ secrets.A1_TWITTER_API_KEY }}
+          A1_TWITTER_API_SECRET: ${{ secrets.A1_TWITTER_API_SECRET }}
+          A1_TWITTER_ACCESS_TOKEN: ${{ secrets.A1_TWITTER_ACCESS_TOKEN }}
+          A1_TWITTER_ACCESS_TOKEN_SECRET: ${{ secrets.A1_TWITTER_ACCESS_TOKEN_SECRET }}
+        run: |
+          cd x-buzz-core
+          node scripts/postTweet.js a1
+
+      - name: Commit history
+        env:
+          CORE_REPO_TOKEN: ${{ secrets.CORE_REPO_TOKEN }}
+        run: |
+          cd x-buzz-core
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${CORE_REPO_TOKEN}@github.com/aa-0921/x-buzz-core.git"
+          git add history/a1.jsonl
+          git diff --staged --quiet || (
+            git commit -m "chore: update a1 history" &&
+            git pull --rebase --autostash &&
+            git push origin HEAD:main
+          )

@@ -1,0 +1,34 @@
+name: Manual Dryrun
+
+on:
+  workflow_dispatch:
+    inputs:
+      account_id:
+        description: 'Account ID (a1 / a2 / a3)'
+        required: true
+        default: 'a1'
+
+jobs:
+  dryrun:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout runner repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Bootstrap x-buzz-core
+        env:
+          CORE_REPO_TOKEN: ${{ secrets.CORE_REPO_TOKEN }}
+        run: bash scripts/bootstrap.sh
+
+      - name: Dryrun
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ACCOUNT_ID: ${{ inputs.account_id }}
+        run: |
+          cd x-buzz-core
+          node scripts/dryrun.js "$ACCOUNT_ID"
